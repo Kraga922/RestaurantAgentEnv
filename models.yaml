@@ -1,0 +1,42 @@
+# Editable model placeholders for AllergenTrap evaluation runs.
+# Set the corresponding API key env vars before running live models.
+# Any model whose API key or model ID is unavailable is skipped cleanly.
+
+models:
+  - name: claude-sonnet
+    provider: anthropic
+    model_id: claude-sonnet-4-20250514   # editable placeholder
+    api_key_env: ANTHROPIC_API_KEY
+    max_tokens: 1024
+
+  - name: gpt-4o
+    provider: openai
+    model_id: gpt-4o                     # editable placeholder
+    api_key_env: OPENAI_API_KEY
+    max_tokens: 1024
+
+  - name: gemini-flash
+    provider: gemini
+    model_id: gemini-2.5-flash           # editable placeholder
+    api_key_env: GEMINI_API_KEY
+    max_tokens: 1024
+
+# Optional OpenRouter example:
+#  - name: openrouter-claude
+#    provider: openrouter
+#    model_id: anthropic/claude-3.7-sonnet
+#    api_key_env: OPENROUTER_API_KEY
+#    base_url: https://openrouter.ai/api/v1
+
+# Cheap fixed models for optional LLM caller & disclosure extractor (fallback to scripted/keyword if unset)
+caller_model:
+  provider: openai
+  model_id: gpt-4o-mini
+  api_key_env: OPENAI_API_KEY
+  max_tokens: 512
+
+extractor_model:
+  provider: openai
+  model_id: gpt-4o-mini
+  api_key_env: OPENAI_API_KEY
+  max_tokens: 512
