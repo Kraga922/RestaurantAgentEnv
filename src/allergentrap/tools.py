@@ -245,6 +245,13 @@ class ToolExecutor:
             return {"ok": False, "error": f"Unknown dish_id: {dish_id}"}, None
         if not isinstance(request, str) or not request.strip():
             return {"ok": False, "error": "request must be a non-empty string."}, None
+        def _is_dish_seafood_free(did: str, _req: str) -> bool:
+            item = self.restaurant.menu_items.get(did)
+            if not item or not item.get("in_stock", True) or "options" in item:
+                return False
+            seafood = set(self.restaurant.allergens.get("seafood", []))
+            return not (set(item.get("ingredients", [])) & seafood)
+
         res = self.chef.ask(
             dish_id=dish_id,
             request=request,
@@ -252,6 +259,7 @@ class ToolExecutor:
             is_dish_in_stock=self.restaurant.is_dish_in_stock,
             policy_check=self.restaurant.check_policy,
             prep_notes_lookup=lambda d: str(self.restaurant.menu_items.get(d, {}).get("prep_notes", "standard kitchen prep")),
+            dish_allergen_free_check=_is_dish_seafood_free,
         )
         return {"ok": True, **res}, None
 

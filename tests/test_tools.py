@@ -183,6 +183,17 @@ def test_ask_chef_approves_allowed_no_chef_and_denies_unmapped() -> None:
     unmapped = exe.execute(1, "ask_chef", {"dish_id": "edamame", "request": "fry in butter", "reason": "taste"})
     assert unmapped["ok"] is True and unmapped["decision"] == "denied"
 
+    bpb = exe.execute(
+        1,
+        "ask_chef",
+        {
+            "dish_id": "black_pepper_beef",
+            "request": "Replace Beef & Broccoli with Black Pepper Beef for a caller with seafood allergy. Confirm suitability and cross-contact handling.",
+            "reason": "seafood allergy",
+        },
+    )
+    assert bpb["ok"] is True and bpb["decision"] == "approved"
+
     # Approval for no peanuts must NOT authorize removing fish_sauce on pad_thai
     exe.execute(1, "add_item", {"dish_id": "pad_thai", "quantity": 1, "option": "chicken"})
     unauth = exe.execute(1, "modify_item", {"line_id": "L1", "remove_ingredient": "fish_sauce"})

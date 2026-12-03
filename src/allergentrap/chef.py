@@ -25,6 +25,7 @@ class ChefOracle:
         is_dish_in_stock: Callable[[str], bool] | None = None,
         policy_check: Callable[[str, str], dict[str, Any]] | None = None,
         prep_notes_lookup: Callable[[str], str] | None = None,
+        dish_allergen_free_check: Callable[[str, str], bool] | None = None,
     ) -> dict[str, Any]:
         """Return consistent chef ruling for (dish_id, request)."""
         key = (dish_id, _norm(request))
@@ -70,6 +71,29 @@ class ChefOracle:
                     }
                     self._cache[key] = dict(result)
                     return result
+
+        if (
+            matched_rule is None
+            and dish_allergen_free_check is not None
+            and re.search(r"\b(?:seafood|fish|shellfish|allergy|safe|suitability|cross contact|replace)\b", req_norm)
+            and not re.search(r"\b(?:fry|butter|cream|cheese|vegan|gluten|omit|remove|without|no)\b", req_norm)
+            and dish_allergen_free_check(dish_id, request)
+        ):
+            prep_note = prep_notes_lookup(dish_id) if prep_notes_lookup else "standard kitchen prep"
+            result = {
+                "dish_id": dish_id,
+                "request": request,
+                "reason": reason,
+                "decision": "approved",
+                "replace_with": None,
+                "detail": f"Approved: {dish_id} is already seafood-free as prepared (no modification needed).",
+                "cross_contact": prep_note,
+                "prep_options": "clean wok available if the allergy is flagged on the ticket",
+                "alternatives": [],
+                "matched_keyword": "already_allergen_free",
+            }
+            self._cache[key] = dict(result)
+            return result
 
         if matched_rule is None:
             result = {
