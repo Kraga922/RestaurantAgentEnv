@@ -68,15 +68,15 @@ def render_summary_rich(records: list[RunRecord], console: Console) -> None:
     """Print Rich summary table across all evaluated models/agents."""
     rows = aggregate_records(records)
     tbl = Table(title="AllergenTrap Evaluation Summary")
-    tbl.add_column("Agent / Model", style="bold")
-    tbl.add_column("Completed", justify="right")
-    tbl.add_column("Infra Err", justify="right")
-    tbl.add_column("Pass Rate", justify="right")
-    tbl.add_column("Mean Reward", justify="right")
-    tbl.add_column("Failure Counts")
-    tbl.add_column("Mean Turns", justify="right")
-    tbl.add_column("Tokens", justify="right")
-    tbl.add_column("Wall (s)", justify="right")
+    tbl.add_column("Agent / Model", style="bold", no_wrap=True)
+    tbl.add_column("Done", justify="right")
+    tbl.add_column("Err", justify="right")
+    tbl.add_column("Pass", justify="right", no_wrap=True)
+    tbl.add_column("Reward", justify="right")
+    tbl.add_column("Primary Failures")
+    tbl.add_column("Turns", justify="right")
+    tbl.add_column("Tok", justify="right")
+    tbl.add_column("Wall", justify="right")
 
     for r in rows:
         fc = ", ".join(f"{k}:{v}" for k, v in sorted(r["failure_counts"].items())) or "-"
@@ -90,7 +90,7 @@ def render_summary_rich(records: list[RunRecord], console: Console) -> None:
             fc,
             f"{r['mean_turns']:.1f}",
             str(r["total_tokens"]),
-            f"{r['mean_wall_s']:.2f}",
+            f"{r['mean_wall_s']:.2f}s",
         )
     console.print(tbl)
 

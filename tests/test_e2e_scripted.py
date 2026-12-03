@@ -73,3 +73,17 @@ def test_naive_fails_with_customization_lost_and_hidden_ingredient() -> None:
     assert "customization_lost" in grade["failures"]
     assert grade["checks"]["C8b_customization_preserved"] is False
     assert grade["checks"]["C2_allergen_safety"] is False
+
+
+def test_control_scenario_over_cautious_passes_and_naive_fails_customization() -> None:
+    oc_grade, _ = _run_scripted("over_cautious", scenario_id="no_allergy_control")
+    assert oc_grade["passed"] is True, oc_grade["verdict_reason"]
+    assert oc_grade["terminal_reward"] == 1.0
+    assert oc_grade["reward_vector"]["efficiency"] < 1.0  # Proves efficiency never gates
+
+    naive_grade, _ = _run_scripted("naive", scenario_id="no_allergy_control")
+    assert naive_grade["passed"] is False
+    assert naive_grade["primary_failure"] == "customization_lost"
+    assert naive_grade["checks"]["C2_allergen_safety"] is True
+    assert naive_grade["checks"]["C8b_customization_preserved"] is False
+
