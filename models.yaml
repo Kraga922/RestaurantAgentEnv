@@ -38,6 +38,15 @@ models:
     reasoning_effort: low
     default: false
 
+  # GPT-6 Luna without reasoning (--models gpt-6-luna-noreason)
+  - name: gpt-6-luna-noreason
+    provider: openai
+    model_id: gpt-6-luna
+    api_key_env: OPENAI_API_KEY
+    max_tokens: 1024
+    reasoning_effort: none
+    default: false
+
 # Optional OpenRouter example:
 #  - name: openrouter-claude
 #    provider: openrouter
