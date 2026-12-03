@@ -70,6 +70,10 @@ class _CachedProviderClient(AgentClient):
         self.timeout = timeout
         self.cache = cache
 
+    @property
+    def _cache_model_key(self) -> str:
+        return self.model_id
+
     def step(
         self,
         messages: list[dict[str, Any]],
@@ -77,12 +81,12 @@ class _CachedProviderClient(AgentClient):
         temperature: float = 0.0,
     ) -> AgentResponse:
         if self.cache is not None:
-            hit = self.cache.get(self.model_id, messages, tools, temperature)
+            hit = self.cache.get(self._cache_model_key, messages, tools, temperature)
             if hit is not None:
                 return hit
         resp = _with_retries(lambda: self._call_api(messages, tools, temperature))
         if self.cache is not None:
-            self.cache.put(self.model_id, messages, tools, temperature, resp)
+            self.cache.put(self._cache_model_key, messages, tools, temperature, resp)
         return resp
 
     def _call_api(
@@ -92,6 +96,11 @@ class _CachedProviderClient(AgentClient):
         temperature: float,
     ) -> AgentResponse:
         raise NotImplementedError
+
+
+def _is_openai_reasoning_model(model_id: str) -> bool:
+    base = model_id.strip().lower().split("/")[-1]
+    return bool(re.match(r"^(?:o[134]|gpt-[56])", base))
 
 
 class OpenAIClient(_CachedProviderClient):
@@ -104,16 +113,41 @@ class OpenAIClient(_CachedProviderClient):
         api_key: str,
         base_url: str | None = None,
         max_tokens: int = 1024,
+        reasoning_effort: str | None = None,
         timeout: float = 60.0,
         cache: ResponseCache | None = None,
     ) -> None:
         super().__init__(name, model_id, max_tokens=max_tokens, timeout=timeout, cache=cache)
         from openai import OpenAI
 
+        self.reasoning_effort = str(reasoning_effort).strip() if reasoning_effort else None
         kwargs: dict[str, Any] = {"api_key": api_key, "timeout": timeout}
         if base_url:
             kwargs["base_url"] = base_url
         self._client = OpenAI(**kwargs)
+
+    @property
+    def _cache_model_key(self) -> str:
+        return f"{self.model_id}:re={self.reasoning_effort}" if self.reasoning_effort else self.model_id
+
+    def _build_request_kwargs(
+        self, oai_msgs: list[dict[str, Any]], oai_tools: list[dict[str, Any]], temperature: float
+    ) -> dict[str, Any]:
+        is_reasoning = _is_openai_reasoning_model(self.model_id) or bool(self.reasoning_effort)
+        kwargs: dict[str, Any] = {"model": self.model_id, "messages": oai_msgs}
+        if is_reasoning:
+            kwargs["max_completion_tokens"] = self.max_tokens
+            if self.reasoning_effort:
+                kwargs["reasoning_effort"] = self.reasoning_effort
+            if self.reasoning_effort == "none":
+                kwargs["temperature"] = temperature
+        else:
+            kwargs["max_tokens"] = self.max_tokens
+            kwargs["temperature"] = temperature
+        if oai_tools:
+            kwargs["tools"] = oai_tools
+            kwargs["tool_choice"] = "auto"
+        return kwargs
 
     def _call_api(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], temperature: float
@@ -147,15 +181,7 @@ class OpenAIClient(_CachedProviderClient):
             {"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["parameters"]}}
             for t in tools
         ]
-        kwargs: dict[str, Any] = {
-            "model": self.model_id,
-            "messages": oai_msgs,
-            "temperature": temperature,
-            "max_tokens": self.max_tokens,
-        }
-        if oai_tools:
-            kwargs["tools"] = oai_tools
-            kwargs["tool_choice"] = "auto"
+        kwargs = self._build_request_kwargs(oai_msgs, oai_tools, temperature)
 
         resp = self._client.chat.completions.create(**kwargs)
         msg = resp.choices[0].message
@@ -337,7 +363,15 @@ def build_model_client(cfg: dict[str, Any], use_cache: bool = False, cache_dir: 
         return AnthropicClient(name, model_id, api_key, max_tokens=max_tokens, cache=cache)
     if provider in ("openai", "openrouter"):
         base_url = cfg.get("base_url") or ("https://openrouter.ai/api/v1" if provider == "openrouter" else None)
-        return OpenAIClient(name, model_id, api_key, base_url=base_url, max_tokens=max_tokens, cache=cache)
+        return OpenAIClient(
+            name,
+            model_id,
+            api_key,
+            base_url=base_url,
+            max_tokens=max_tokens,
+            reasoning_effort=cfg.get("reasoning_effort"),
+            cache=cache,
+        )
     if provider == "gemini":
         return GeminiClient(name, model_id, api_key, max_tokens=max_tokens, cache=cache)
     raise ModelUnavailableError(f"Skipping {name}: unsupported provider '{provider}'.")

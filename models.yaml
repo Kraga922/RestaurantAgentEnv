@@ -29,6 +29,15 @@ models:
     max_tokens: 512
     default: false
 
+  # GPT-6 Luna (--models gpt-6-luna)
+  - name: gpt-6-luna
+    provider: openai
+    model_id: gpt-6-luna
+    api_key_env: OPENAI_API_KEY
+    max_tokens: 4096
+    reasoning_effort: low
+    default: false
+
 # Optional OpenRouter example:
 #  - name: openrouter-claude
 #    provider: openrouter

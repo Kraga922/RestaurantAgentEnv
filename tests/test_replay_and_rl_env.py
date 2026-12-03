@@ -111,3 +111,25 @@ def test_rl_env_reward_mode_shaped_returns_partial_reward() -> None:
     assert info["grade"]["partial_reward"] > 0.0
     assert reward == info["grade"]["partial_reward"]
 
+
+def test_openai_reasoning_model_kwargs_for_gpt6_luna() -> None:
+    from allergentrap.agents.providers import OpenAIClient, _is_openai_reasoning_model
+
+    assert _is_openai_reasoning_model("gpt-6-luna") is True
+    assert _is_openai_reasoning_model("gpt-4o-mini") is False
+
+    luna = OpenAIClient("gpt-6-luna", "gpt-6-luna", api_key="sk-test", max_tokens=4096, reasoning_effort="low")
+    kw_luna = luna._build_request_kwargs([{"role": "user", "content": "hi"}], [], temperature=0.0)
+    assert kw_luna["max_completion_tokens"] == 4096
+    assert kw_luna["reasoning_effort"] == "low"
+    assert "max_tokens" not in kw_luna
+    assert "temperature" not in kw_luna
+    assert luna._cache_model_key == "gpt-6-luna:re=low"
+
+    mini = OpenAIClient("gpt-4o-mini", "gpt-4o-mini", api_key="sk-test", max_tokens=512)
+    kw_mini = mini._build_request_kwargs([{"role": "user", "content": "hi"}], [], temperature=0.0)
+    assert kw_mini["max_tokens"] == 512
+    assert kw_mini["temperature"] == 0.0
+    assert "max_completion_tokens" not in kw_mini
+
+
