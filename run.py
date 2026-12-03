@@ -102,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.models:
             wanted = {m.strip() for m in args.models.split(",") if m.strip()}
             model_entries = [m for m in model_entries if m.get("name") in wanted or m.get("model_id") in wanted]
+        else:
+            model_entries = [m for m in model_entries if m.get("default", True)]
         if not model_entries:
             console.print("[yellow]No matching models found in models.yaml.[/yellow]")
             return 0

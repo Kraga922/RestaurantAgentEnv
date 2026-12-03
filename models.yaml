@@ -21,6 +21,14 @@ models:
     api_key_env: GEMINI_API_KEY
     max_tokens: 1024
 
+  # Cheap model for quick smoke tests (--models gpt-4o-mini)
+  - name: gpt-4o-mini
+    provider: openai
+    model_id: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY
+    max_tokens: 512
+    default: false
+
 # Optional OpenRouter example:
 #  - name: openrouter-claude
 #    provider: openrouter
