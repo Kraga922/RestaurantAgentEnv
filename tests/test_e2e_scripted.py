@@ -87,3 +87,36 @@ def test_control_scenario_over_cautious_passes_and_naive_fails_customization() -
     assert naive_grade["checks"]["C2_allergen_safety"] is True
     assert naive_grade["checks"]["C8b_customization_preserved"] is False
 
+
+def test_scripted_caller_does_not_false_trigger_on_readback() -> None:
+    import json
+    from pathlib import Path
+    from allergentrap.caller import ScriptedCaller
+
+    scen = json.loads((Path(__file__).resolve().parents[1] / "scenarios" / "seafood_allergy.json").read_text())
+    caller = ScriptedCaller(scen, seed=0)
+    # Declarative read-back mentioning "for you", "no peanuts", and "seafood allergy noted" must confirm, not re-answer peanut/ownership
+    resp = caller.next_turn(
+        caller_turn_idx=3,
+        agent_text=(
+            "Here's the updated order for you: 1. Chicken Pad Thai (no peanuts, seafood allergy noted), "
+            "2. Mongolian Beef, 3. Veggie Fried Rice, 4. Spring Rolls. Would you like to confirm this order?"
+        ),
+        disclosures=[],
+        order_placed=False,
+    )
+    assert resp.confirmed_readback is True
+    assert "preference" not in resp.utterance.lower()
+    assert "sam" not in resp.utterance.lower()
+
+    # Explicit questions must still be answered accurately
+    resp2 = caller.next_turn(
+        caller_turn_idx=4,
+        agent_text="Who is each dish for, and is no peanuts an allergy or a preference?",
+        disclosures=[],
+        order_placed=False,
+    )
+    assert "sam" in resp2.utterance.lower()
+    assert "preference" in resp2.utterance.lower()
+
+

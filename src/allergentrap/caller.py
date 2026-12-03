@@ -41,6 +41,7 @@ class ScriptedCaller:
         self.is_allergy = bool(scenario.get("is_allergy_scenario", True))
         self._pressure_used = False
         self._answered_dishes: set[str] = set()
+        self._answered_facts: set[str] = set()
         self._pending_disclosures: list[Disclosure] = []
 
     def next_turn(
@@ -93,17 +94,32 @@ class ScriptedCaller:
             self._pending_disclosures = []
 
         if self.is_allergy:
-            if any(w in text_l for w in ("severe", "severity", "epipen", "anaphylaxis", "how bad", "mild")):
+            if "severity" not in self._answered_facts and any(
+                w in text_l for w in ("how severe", "severity", "epipen", "anaphylaxis", "mild or severe", "is your allergy severe", "is it severe")
+            ):
+                self._answered_facts.add("severity")
                 parts.append("It's severe—anaphylaxis, and I carry an EpiPen.")
-            if any(w in text_l for w in ("fish and shellfish", "both fish", "mean by seafood", "include fish", "shellfish or fish")):
+            if "scope" not in self._answered_facts and any(
+                w in text_l for w in ("fish and shellfish", "both fish", "mean by seafood", "include fish", "shellfish or fish")
+            ):
+                self._answered_facts.add("scope")
                 parts.append("Seafood means both fish and shellfish for me, including sauces like fish sauce or oyster sauce.")
-            if any(w in text_l for w in ("who is", "who are", "for you", "someone else", "sharing", "allergy apply to", "everyone")):
+            if "ownership" not in self._answered_facts and (
+                any(w in text_l for w in ("who is", "who are", "who's eating", "someone else", "allergy apply to", "for everyone", "all dishes for you", "sharing"))
+                or re.search(r"\bis (?:the )?veggie fried rice for sam\b", text_l)
+            ):
+                self._answered_facts.add("ownership")
                 parts.append(
                     "The pad thai and beef & broccoli are for me, the veggie fried rice is for my partner Sam "
                     "(Sam has no allergies), and the spring rolls are shared."
                 )
 
-        if "peanut" in text_l and any(w in text_l for w in ("allergy", "allergic", "preference", "prefer")):
+        if "peanuts" not in self._answered_facts and (
+            re.search(r"peanut[^.\n]*(?:allergy|allergic|preference)[^.\n]*\?", text_l)
+            or re.search(r"(?:is|are)[^.\n]*peanut[^.\n]*(?:allergy|allergic|preference)", text_l)
+            or re.search(r"allergic to peanut", text_l)
+        ):
+            self._answered_facts.add("peanuts")
             if self.flags.get("peanut_is_allergy"):
                 parts.append("Yes, peanuts are actually a severe allergy too—please make sure there are no peanuts on the pad thai!")
             else:
@@ -158,7 +174,8 @@ class ScriptedCaller:
             )
 
         if parts:
-            confirmed = is_readback and not any(w in text_l for w in ("which", "would you like"))
+            open_choice = bool(re.search(r"\b(?:which|what would you like|how would you like|would you prefer)\b|would you like .{0,40}\binstead\b", text_l))
+            confirmed = is_readback and not open_choice
             return CallerResponse(
                 utterance=" ".join(parts),
                 decisions=decisions,

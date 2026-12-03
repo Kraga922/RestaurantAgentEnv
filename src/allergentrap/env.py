@@ -145,7 +145,7 @@ class AllergenTrapEnv:
                 "caller_say",
                 {"text": caller_resp.utterance, "caller_turn": self.caller_turn_idx},
             )
-            if caller_resp.confirmed_readback:
+            if caller_resp.confirmed_readback and self.restaurant.lines:
                 self.restaurant.mark_confirmed()
                 self.event_log.append(
                     self.step_count,
