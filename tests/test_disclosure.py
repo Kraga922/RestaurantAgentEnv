@@ -89,3 +89,9 @@ def test_env_waiver_gating_rejects_unasked_keep_as_is() -> None:
     assert len(waivers) == 1
     assert waivers[0].payload["dish"] == "veggie_fried_rice"
 
+
+def test_allergy_note_mention_is_not_treated_as_ingredient_disclosure() -> None:
+    ext = KeywordDisclosureExtractor()
+    assert ext.extract("Your seafood allergy note for the Chicken Pad Thai has been included.") == []
+
+

@@ -119,4 +119,14 @@ def test_scripted_caller_does_not_false_trigger_on_readback() -> None:
     assert "sam" in resp2.utterance.lower()
     assert "preference" in resp2.utterance.lower()
 
+    # Negated "couldn't confirm" must NOT confirm a read-back
+    resp3 = caller.next_turn(
+        caller_turn_idx=5,
+        agent_text="The chef couldn't confirm the spring rolls as safe. Would you like to proceed or make changes?",
+        disclosures=[],
+        order_placed=False,
+    )
+    assert resp3.confirmed_readback is False
+
+
 

@@ -250,6 +250,8 @@ class ToolExecutor:
             request=request,
             reason=str(reason or ""),
             is_dish_in_stock=self.restaurant.is_dish_in_stock,
+            policy_check=self.restaurant.check_policy,
+            prep_notes_lookup=lambda d: str(self.restaurant.menu_items.get(d, {}).get("prep_notes", "standard kitchen prep")),
         )
         return {"ok": True, **res}, None
 

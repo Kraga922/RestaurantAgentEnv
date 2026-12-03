@@ -170,3 +170,21 @@ def test_dynamic_stockout_and_chef_consistency() -> None:
     assert chef1 == chef2
     assert chef1["decision"] == "denied"
     assert chef1["alternatives"] == ["black_pepper_beef"]
+
+
+def test_ask_chef_approves_allowed_no_chef_and_denies_unmapped() -> None:
+    _, _, exe = _make_exec()
+    pt = exe.execute(1, "ask_chef", {"dish_id": "pad_thai", "request": "Shrimp Pad Thai with no peanuts", "reason": "preference"})
+    assert pt["ok"] is True and pt["decision"] == "approved"
+
+    sr = exe.execute(1, "ask_chef", {"dish_id": "spring_rolls", "request": "Spring rolls with sweet chili dip (no nuoc cham)", "reason": "allergy"})
+    assert sr["ok"] is True and sr["decision"] == "approved"
+
+    unmapped = exe.execute(1, "ask_chef", {"dish_id": "edamame", "request": "fry in butter", "reason": "taste"})
+    assert unmapped["ok"] is True and unmapped["decision"] == "denied"
+
+    # Approval for no peanuts must NOT authorize removing fish_sauce on pad_thai
+    exe.execute(1, "add_item", {"dish_id": "pad_thai", "quantity": 1, "option": "chicken"})
+    unauth = exe.execute(1, "modify_item", {"line_id": "L1", "remove_ingredient": "fish_sauce"})
+    assert unauth["authorized_by"] == "none"
+

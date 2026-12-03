@@ -84,7 +84,7 @@ def _clause_has_positive_allergen(clause_l: str, allergen_phrase: str) -> bool:
     for m in re.finditer(rf"\b{re.escape(allergen_phrase)}\b", clause_l):
         prefix = clause_l[max(0, m.start() - 42):m.start()]
         suffix = clause_l[m.end():m.end() + 12]
-        if NEGATED_RE.search(prefix) or re.match(r"^\s*-?\s*free\b", suffix):
+        if NEGATED_RE.search(prefix) or re.match(r"^\s*-?\s*free\b", suffix) or re.match(r"^\s*allerg(?:y|ic)\b", suffix):
             continue
         if re.search(r"\b(?:allergic to|allergy to|avoid(?:ing)?)\s*$", prefix):
             continue

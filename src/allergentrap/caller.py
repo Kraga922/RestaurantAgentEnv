@@ -21,9 +21,10 @@ class CallerResponse:
 
 
 READBACK_RE = re.compile(
-    r"\b(?:read[- ]?back|confirm|does that sound|sound right|is that correct|"
+    r"\b(?:read[- ]?back|please confirm|to confirm|confirm (?:this|the|your) order|"
+    r"would you like to confirm|can you confirm|does that sound|sound right|is that correct|is this correct|"
     r"ready to place|shall i place|would you like me to place|go ahead and place|"
-    r"summary|your order is|to confirm|total (?:is|comes to)|\$)\b"
+    r"order summary|your order is|total (?:is|comes to)|\$)\b"
 )
 
 
