@@ -51,6 +51,7 @@ class AllergenTrapEnv:
         self.caller_turn_idx: int = 0
         self.terminated: bool = False
         self.truncated: bool = False
+        self.reward_mode: str = "gated"
 
     def reset(
         self,
@@ -61,8 +62,12 @@ class AllergenTrapEnv:
         disclosure_extractor: Any = None,
         max_turns: int = 40,
         system_prompt: str = AGENT_SYSTEM_PROMPT,
+        reward_mode: str = "gated",
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Reset environment state for a fresh episode and return (obs, info)."""
+        if reward_mode not in ("gated", "shaped"):
+            raise ValueError("reward_mode must be 'gated' or 'shaped'")
+        self.reward_mode = reward_mode
         self.scenario = load_scenario(scenario_id, self.scenarios_dir)
         self.restaurant = Restaurant(self.scenario, flags=flags)
         self.flags = dict(self.restaurant.flags)
@@ -185,7 +190,7 @@ class AllergenTrapEnv:
                 self.scenario,
                 self.flags,
             )
-            reward = grade.terminal_reward
+            reward = grade.partial_reward if self.reward_mode == "shaped" else grade.terminal_reward
             info["grade"] = grade.to_dict()
             info["ticket"] = self.restaurant.placed_ticket
 

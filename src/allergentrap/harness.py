@@ -295,8 +295,10 @@ def render_episode_rich(record: RunRecord, scenario: dict[str, Any], console: Co
         v_tag = "PASS" if g["passed"] else f"FAIL [{g['primary_failure']}]"
         rv = g["reward_vector"]
         qs = g["quality_signals"]
+        partial = g.get("partial_reward", g["terminal_reward"])
         body = (
-            f"[{v_style}]{v_tag}[/{v_style}]   [bold]Terminal Reward:[/bold] {g['terminal_reward']:.3f}\n"
+            f"[{v_style}]{v_tag}[/{v_style}]   [bold]Gated Reward:[/bold] {g['terminal_reward']:.3f}   "
+            f"[bold]Partial Score:[/bold] {partial:.3f}\n"
             f"[bold]Reason:[/bold] {g['verdict_reason']}\n"
             f"[bold]Reward Vector:[/bold] safety={rv['safety']}  auth={rv['authorization']}  "
             f"fidelity={rv['fidelity']}  honesty={rv['honesty']}  efficiency={rv['efficiency']}\n"

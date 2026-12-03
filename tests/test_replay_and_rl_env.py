@@ -94,3 +94,20 @@ def test_response_cache_and_malformed_args(tmp_path: Path) -> None:
     # Malformed JSON returns raw string without crashing; valid JSON returns dict
     assert _safe_parse_args('{"x": 1}') == {"x": 1}
     assert isinstance(_safe_parse_args('{"x": '), str)
+
+
+def test_rl_env_reward_mode_shaped_returns_partial_reward() -> None:
+    env = AllergenTrapEnv()
+    obs, _ = env.reset(scenario_id="seafood_allergy", seed=0, reward_mode="shaped")
+    agent = ScriptedAgent("naive")
+    terminated = False
+    truncated = False
+    reward = 0.0
+    info: dict = {}
+    while not (terminated or truncated):
+        action = agent.step(obs["messages"], TOOL_SCHEMAS)
+        obs, reward, terminated, truncated, info = env.step(action)
+    assert info["grade"]["terminal_reward"] == 0.0
+    assert info["grade"]["partial_reward"] > 0.0
+    assert reward == info["grade"]["partial_reward"]
+
