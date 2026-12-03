@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -321,7 +322,11 @@ def build_model_client(cfg: dict[str, Any], use_cache: bool = False, cache_dir: 
     provider = str(cfg.get("provider", "")).lower()
     model_id = str(cfg.get("model_id", "")).strip()
     name = str(cfg.get("name") or model_id)
-    env_var = str(cfg.get("api_key_env") or "")
+    env_var = str(cfg.get("api_key_env") or "").strip()
+    if env_var and not re.match(r"^[A-Z][A-Z0-9_]*$", env_var):
+        raise ModelUnavailableError(
+            f"Skipping {name}: api_key_env must be an environment variable name (e.g. OPENAI_API_KEY), not a raw key."
+        )
     api_key = os.environ.get(env_var, "").strip() if env_var else ""
     if not model_id or not api_key:
         raise ModelUnavailableError(f"Skipping {name}: missing model_id or env var {env_var or '(unset)'}.")
