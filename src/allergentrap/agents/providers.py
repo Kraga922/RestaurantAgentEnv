@@ -121,6 +121,12 @@ class OpenAIClient(_CachedProviderClient):
         from openai import OpenAI
 
         self.reasoning_effort = str(reasoning_effort).strip() if reasoning_effort else None
+        self.use_responses_api = (
+            base_url is None
+            and _is_openai_reasoning_model(model_id)
+            and bool(self.reasoning_effort)
+            and self.reasoning_effort != "none"
+        )
         kwargs: dict[str, Any] = {"api_key": api_key, "timeout": timeout}
         if base_url:
             kwargs["base_url"] = base_url
@@ -149,7 +155,87 @@ class OpenAIClient(_CachedProviderClient):
             kwargs["tool_choice"] = "auto"
         return kwargs
 
+    def _build_responses_kwargs(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        instructions = ""
+        inp: list[dict[str, Any]] = []
+        for m in messages:
+            role = m["role"]
+            if role == "system":
+                instructions = str(m.get("content", ""))
+            elif role == "assistant":
+                if m.get("content"):
+                    inp.append({"role": "assistant", "content": str(m["content"])})
+                for tc in m.get("tool_calls") or []:
+                    inp.append({
+                        "type": "function_call",
+                        "call_id": tc["id"],
+                        "name": tc["name"],
+                        "arguments": json.dumps(tc.get("args", {})),
+                    })
+            elif role == "tool":
+                inp.append({
+                    "type": "function_call_output",
+                    "call_id": m["tool_call_id"],
+                    "output": str(m.get("content", "{}")),
+                })
+            else:
+                inp.append({"role": "user", "content": str(m.get("content", ""))})
+
+        kwargs: dict[str, Any] = {
+            "model": self.model_id,
+            "input": inp,
+            "max_output_tokens": self.max_tokens,
+            "reasoning": {"effort": self.reasoning_effort},
+            "store": False,
+        }
+        if instructions:
+            kwargs["instructions"] = instructions
+        if tools:
+            kwargs["tools"] = [
+                {
+                    "type": "function",
+                    "name": t["name"],
+                    "description": t["description"],
+                    "parameters": t["parameters"],
+                    "strict": False,
+                }
+                for t in tools
+            ]
+            kwargs["tool_choice"] = "auto"
+        return kwargs
+
     def _call_api(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], temperature: float
+    ) -> AgentResponse:
+        if self.use_responses_api:
+            return self._call_responses_api(messages, tools)
+        return self._call_chat_completions(messages, tools, temperature)
+
+    def _call_responses_api(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> AgentResponse:
+        kwargs = self._build_responses_kwargs(messages, tools)
+        resp = self._client.responses.create(**kwargs)
+        texts: list[str] = []
+        tcs: list[ToolCall] = []
+        for item in getattr(resp, "output", []) or []:
+            itype = getattr(item, "type", None)
+            if itype == "message":
+                for part in getattr(item, "content", []) or []:
+                    if getattr(part, "text", None):
+                        texts.append(part.text)
+            elif itype == "function_call":
+                tcs.append(ToolCall(id=item.call_id, name=item.name, args=_safe_parse_args(item.arguments)))
+        um = getattr(resp, "usage", None)
+        usage = {
+            "input_tokens": int(getattr(um, "input_tokens", 0) or 0),
+            "output_tokens": int(getattr(um, "output_tokens", 0) or 0),
+        }
+        return AgentResponse(text="\n".join(texts).strip() or None, tool_calls=tcs, usage=usage)
+
+    def _call_chat_completions(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], temperature: float
     ) -> AgentResponse:
         oai_msgs: list[dict[str, Any]] = []

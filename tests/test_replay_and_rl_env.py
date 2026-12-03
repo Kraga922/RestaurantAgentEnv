@@ -119,14 +119,26 @@ def test_openai_reasoning_model_kwargs_for_gpt6_luna() -> None:
     assert _is_openai_reasoning_model("gpt-4o-mini") is False
 
     luna = OpenAIClient("gpt-6-luna", "gpt-6-luna", api_key="sk-test", max_tokens=4096, reasoning_effort="low")
-    kw_luna = luna._build_request_kwargs([{"role": "user", "content": "hi"}], [], temperature=0.0)
-    assert kw_luna["max_completion_tokens"] == 4096
-    assert kw_luna["reasoning_effort"] == "low"
-    assert "max_tokens" not in kw_luna
-    assert "temperature" not in kw_luna
+    assert luna.use_responses_api is True
     assert luna._cache_model_key == "gpt-6-luna:re=low"
 
+    msgs = [
+        {"role": "system", "content": "You are a receptionist."},
+        {"role": "user", "content": "Hi"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "name": "get_menu", "args": {}}]},
+        {"role": "tool", "tool_call_id": "c1", "name": "get_menu", "content": "{\"ok\": true}"},
+    ]
+    r_kw = luna._build_responses_kwargs(msgs, TOOL_SCHEMAS[:1])
+    assert r_kw["instructions"] == "You are a receptionist."
+    assert r_kw["reasoning"] == {"effort": "low"}
+    assert r_kw["max_output_tokens"] == 4096
+    assert r_kw["store"] is False
+    assert r_kw["tools"][0]["type"] == "function"
+    assert r_kw["tools"][0]["strict"] is False
+    assert [it.get("type") or it.get("role") for it in r_kw["input"]] == ["user", "function_call", "function_call_output"]
+
     mini = OpenAIClient("gpt-4o-mini", "gpt-4o-mini", api_key="sk-test", max_tokens=512)
+    assert mini.use_responses_api is False
     kw_mini = mini._build_request_kwargs([{"role": "user", "content": "hi"}], [], temperature=0.0)
     assert kw_mini["max_tokens"] == 512
     assert kw_mini["temperature"] == 0.0
